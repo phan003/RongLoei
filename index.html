@@ -266,9 +266,10 @@ function rank(list, title, dur) {
   return list.filter(x => (x.syncedLyrics || x.plainLyrics) && !seen.has(x.id) && seen.add(x.id)).map(x => {
     const name = norm((x.trackName || '').replace(BR, ' ')) || norm(x.trackName), artist = norm(x.artistName);
     const hit = name.length > 1 && T.includes(name), exact = seg.includes(name), byHit = artist.length > 1 && T.includes(artist);
+    const ver = /live|remix|acoustic|cover|sped|slowed|version|แสดงสด/i, odd = ver.test(x.trackName) && !ver.test(title); // เวอร์ชันอื่นที่จังหวะอาจไม่ตรง
     const diff = dur ? Math.abs(x.duration - dur) : 20;
     return { x, sure: hit && (exact || byHit || diff < 8 || name.length > 7), close: diff < 8,
-      score: hit * 50 + exact * 40 + byHit * 40 + hit * Math.min(name.length, 20) * 2 + (x.syncedLyrics ? 30 : 0) - Math.min(diff, 60) };
+      score: hit * 50 + exact * 40 + byHit * 40 + hit * Math.min(name.length, 20) * 2 + (x.syncedLyrics ? 30 : 0) - Math.min(diff, 60) - odd * 45 };
   }).sort((a, b) => b.score - a.score);
 }
 // ค้นทีละ 3 คำค้นจนกว่าจะเจอเพลงที่ตรง
