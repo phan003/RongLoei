@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- YouTube ต้องรู้ว่าเว็บไหนฝังวิดีโอ ห้ามลบบรรทัดนี้ -->
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>ร้องเลย คาราโอเกะ</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mitr:wght@400;500;600&family=Noto+Sans+Thai:wght@400;600&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#3b0a20;--deep:#270514;--panel:#521231;--ink:#fff4ea;--soft:#e2b3c0;--hot:#ffd21f;--line:#7d2a4b}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans Thai",sans-serif;overflow-x:clip}
+h1,h2,.big{font-family:Mitr,"Noto Sans Thai",sans-serif;line-height:1.3;margin:0}
+h2{font-size:18px;font-weight:500}
+button,input,textarea{font:inherit;color:inherit}
+button{min-height:44px;padding:6px 16px;border:0;border-radius:8px;background:var(--panel);cursor:pointer}
+#find button,#lf button{flex:none}
+button:hover{background:var(--line)}
+button.main{background:var(--hot);color:#2a0615;font-weight:600}
+button:disabled{opacity:.45;cursor:default}
+input,textarea{width:100%;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--deep)}
+:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.soft{color:var(--soft);font-size:14px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+header{display:flex;gap:16px;align-items:center;padding:12px 20px;background:var(--deep)}
+header h1{font-size:24px;font-weight:600;white-space:nowrap}
+#find{display:flex;gap:8px;flex:1;max-width:760px}
+#warn{background:var(--hot);color:#2a0615;padding:10px 20px}
+
+#stage{display:grid;grid-template-columns:minmax(0,1fr) 400px;background:var(--bg);min-height:min(74vh,720px)}
+#lyrics{display:flex;flex-direction:column;justify-content:center;gap:.5em;padding:32px clamp(20px,4vw,64px);text-align:center;font-family:Mitr,"Noto Sans Thai",sans-serif;overflow:hidden}
+#cur{font-size:clamp(32px,4.6vw,68px);font-weight:600;line-height:1.65;margin:0;min-height:1.65em}
+#cur span{padding-block:.3em;color:transparent;background:linear-gradient(var(--hot),var(--hot)) 0 0/0% 100% no-repeat,linear-gradient(var(--ink),var(--ink));-webkit-background-clip:text;background-clip:text}
+.next{font-size:clamp(20px,2.4vw,34px);line-height:1.6;color:var(--soft);margin:0;min-height:1.6em}
+#n2{opacity:.6}
+#dots{height:20px;display:flex;gap:12px;justify-content:center}
+#dots i{width:16px;height:16px;border-radius:50%;background:var(--hot)}
+#plain{white-space:pre-wrap;overflow:auto;max-height:64vh;font-size:clamp(20px,2.2vw,30px);line-height:1.8}
+#empty{max-width:34em;margin:auto}
+#empty .big{font-size:clamp(32px,4.4vw,52px);font-weight:600}
+#side{background:var(--deep);padding:16px;display:flex;flex-direction:column;gap:12px}
+#screen{aspect-ratio:16/9;min-height:200px;background:#000;border-radius:8px;overflow:hidden}
+#screen iframe,#screen>div{width:100%;height:100%;display:block;border:0}
+#title{font-weight:600;overflow-wrap:anywhere}
+#stage:fullscreen{min-height:100vh;grid-template-columns:minmax(0,1fr) min(30vw,480px)}
+#stage:fullscreen #cur{font-size:clamp(40px,6vw,110px)}
+#stage:fullscreen .next{font-size:clamp(24px,3vw,56px)}
+
+#below{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:32px;padding:24px 20px 48px;max-width:1240px;margin:auto}
+ol,ul{list-style:none;margin:12px 0 0;padding:0}
+li{display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+li img{width:88px;aspect-ratio:16/9;object-fit:cover;border-radius:4px;flex:none}
+li .t{flex:1;overflow-wrap:anywhere;line-height:1.4}
+li button{padding:6px 12px;flex:none}
+dialog{width:min(680px,94vw);max-height:90vh;border:0;border-radius:12px;padding:20px;background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:#0009}
+dialog textarea{min-height:240px;line-height:1.7}
+dialog>*+*{margin-top:12px}
+#msg{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:#2a0615;padding:10px 18px;border-radius:8px;max-width:92vw;z-index:9}
+@media(max-width:860px){
+ header{flex-wrap:wrap;padding:12px 16px}#find{flex-basis:100%}
+ #stage{grid-template-columns:minmax(0,1fr);min-height:0}
+ #side{order:-1}#lyrics{min-height:320px;padding:24px 16px}
+ #below{grid-template-columns:minmax(0,1fr);padding:24px 16px 48px}
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>ร้องเลย</h1>
+  <form id="find">
+    <input id="q" aria-label="ลิงก์ YouTube หรือชื่อเพลง" placeholder="วางลิงก์ YouTube หรือพิมพ์ชื่อเพลง" autocomplete="off">
+    <button class="main">เพิ่มเพลง</button>
+  </form>
+</header>
+<div id="warn" hidden>เปิดไฟล์ตรงๆ จากเครื่องแบบนี้ YouTube จะไม่ยอมเล่นวิดีโอ ต้องนำไฟล์นี้ไปวางบนเว็บโฮสต์ก่อน เช่น Cloudflare Pages หรือ GitHub Pages</div>
+
+<main id="stage">
+  <section id="lyrics" aria-label="เนื้อเพลง">
+    <div id="empty">
+      <p class="big">อยากร้องเพลงอะไร</p>
+      <p>วางลิงก์ YouTube ด้านบน ระบบจะเล่นเพลงและหาเนื้อร้องให้ ถ้าไม่มีเนื้อเพลงนั้น คุณวางเนื้อเองแล้วแตะจับจังหวะได้</p>
+    </div>
+    <div id="sing" hidden>
+      <div id="dots" aria-hidden="true"></div>
+      <p id="cur"><span></span></p><p id="n1" class="next"></p><p id="n2" class="next"></p>
+    </div>
+    <div id="plain" hidden tabindex="0"></div>
+    <div id="none" hidden>
+      <p class="big" id="noneText"></p>
+      <div class="row" style="justify-content:center;margin-top:16px" id="noneBtns">
+        <button class="main" id="nPick">ค้นหาเนื้อเพลง</button><button id="nEdit">วางเนื้อเพลงเอง</button>
+      </div>
+    </div>
+    <div id="tap" class="row" hidden style="justify-content:center">
+      <button class="main" id="tapBtn" style="min-height:72px;font-size:20px">แตะเมื่อเริ่มร้องท่อนถัดไป (Space)</button>
+      <button id="tapUndo">ย้อน 1 ท่อน</button><button id="tapEnd">เสร็จแล้ว บันทึก</button><button id="tapCancel">ยกเลิก</button>
+    </div>
+  </section>
+  <aside id="side">
+    <div id="screen"><div id="yt"></div></div>
+    <div id="title">ยังไม่ได้เลือกเพลง</div>
+    <div id="src" class="soft"></div>
+    <div class="row">
+      <button class="main" id="play">เล่น / หยุด</button><button id="restart">เริ่มใหม่</button><button id="skip">เพลงถัดไป</button><button id="full">เต็มจอ</button>
+    </div>
+    <div class="row">
+      <button id="slow" title="เนื้อขึ้นเร็วไป ให้ช้าลง">เนื้อช้าลง</button><span id="off" aria-live="polite">0.0 วิ</span><button id="fast" title="เนื้อขึ้นช้าไป ให้เร็วขึ้น">เนื้อเร็วขึ้น</button>
+    </div>
+    <div class="row"><button id="pick">เปลี่ยนเนื้อเพลง</button><button id="edit">แก้ / วางเนื้อเอง</button></div>
+  </aside>
+</main>
+
+<div id="below">
+  <section><h2>คิวเพลง</h2><p class="soft" id="qEmpty">คิวว่างอยู่</p><ol id="queue"></ol></section>
+  <section><h2>เพลงที่เคยร้อง</h2><p class="soft" id="hEmpty">เพลงที่ร้องแล้วจะมาอยู่ตรงนี้ กดเพิ่มกลับเข้าคิวได้</p><ul id="hist"></ul></section>
+</div>
+
+<dialog id="dFind"><h2>ผลค้นหาจาก YouTube</h2><ul id="found"></ul><button data-close>ปิด</button></dialog>
+<dialog id="dNoKey"><h2>ค้นหาบน YouTube</h2>
+  <p>กดปุ่มด้านล่างเพื่อเปิดผลค้นหา เลือกเพลง คัดลอกลิงก์ แล้วกลับมาวางในช่องเพิ่มเพลง</p>
+  <p><a id="ytLink" target="_blank" rel="noopener" style="color:var(--hot)">เปิดผลค้นหาใน YouTube</a></p>
+  <button data-close>ปิด</button></dialog>
+<dialog id="dPick"><h2>เลือกเนื้อเพลง</h2>
+  <form id="lf" class="row" style="flex-wrap:nowrap"><input id="lq" aria-label="ชื่อเพลงหรือศิลปิน"><button class="main">ค้นหา</button></form>
+  <ul id="cands"></ul><button data-close>ปิด</button></dialog>
+<dialog id="dEdit"><h2>แก้หรือวางเนื้อเพลง</h2>
+  <p class="soft">วางเนื้อธรรมดา บรรทัดละท่อน แล้วกดจับจังหวะ หรือวางไฟล์ LRC ที่มีเวลา [00:12.30] แล้วกดบันทึก</p>
+  <textarea id="ta" aria-label="เนื้อเพลง"></textarea>
+  <div class="row"><button class="main" id="eTap">จับจังหวะเอง</button><button id="eSave">บันทึก</button><button data-close>ปิด</button></div></dialog>
+<div id="msg" role="status" hidden></div>
+
+<script>
+{
+/* ===== ตั้งค่า =====
+   ใส่ YouTube Data API key ตรงนี้ ถ้าอยากให้พิมพ์ชื่อเพลงแล้วเลือกผลในเว็บได้เลย
+   คนที่เปิดดูโค้ดจะเห็นคีย์นี้ จึงต้องจำกัดคีย์ให้ใช้ได้เฉพาะโดเมนของคุณใน Google Cloud */
+const YOUTUBE_API_KEY = '';
+
+const $ = id => document.getElementById(id);
+const store = {
+  get(k, d) { try { return JSON.parse(localStorage.getItem('rl_' + k)) ?? d } catch { return d } },
+  set(k, v) { try { localStorage.setItem('rl_' + k, JSON.stringify(v)) } catch {} }
+};
+let queue = store.get('queue', []), hist = store.get('hist', []);
+let song = null, lyr = null, tap = null, shown = null, player, ready = false, job = 0, msgT;
+
+const say = t => { $('msg').textContent = t; $('msg').hidden = false; clearTimeout(msgT); msgT = setTimeout(() => $('msg').hidden = true, 5000) };
+const el = (tag, text, fn) => { const e = document.createElement(tag); if (text) e.textContent = text; if (fn) e.onclick = fn; return e };
+const thumb = id => { const i = el('img'); i.src = `https://i.ytimg.com/vi/${id}/mqdefault.jpg`; i.alt = ''; return i };
+const unesc = s => new DOMParser().parseFromString(s, 'text/html').documentElement.textContent;
+const getJSON = async u => { const r = await fetch(u); if (!r.ok) throw Error(r.status); return r.json() };
+
+/* ---------- YouTube ---------- */
+function videoId(s) {
+  if (/^[\w-]{11}$/.test(s) && /[\d_A-Z-]/.test(s)) return s;
+  const m = s.match(/(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:.*[?&]v=|shorts\/|embed\/|live\/))([\w-]{11})/);
+  return m && m[1];
+}
+window.onYouTubeIframeAPIReady = () => {
+  player = new YT.Player('yt', {
+    playerVars: { playsinline: 1, rel: 0 },
+    events: {
+      onReady() { ready = true; if (song) player.loadVideoById(song.id) },
+      onStateChange(e) {
+        if (e.data === 0 && !tap) next();
+        if (e.data === 1 && song) {
+          const d = player.getVideoData?.();
+          if (d?.title && d.video_id === song.id && !song.title) { song.title = d.title; song.by = d.author || ''; $('title').textContent = d.title }
+          if (!song.asked) findLyrics();
+        }
+      },
+      onError(e) {
+        say(e.data === 101 || e.data === 150 ? 'เจ้าของคลิปนี้ไม่อนุญาตให้เล่นนอก YouTube ลองเลือกคลิปอื่นของเพลงนี้'
+          : e.data === 153 ? 'YouTube ไม่ยอมเล่น เพราะเว็บนี้ต้องเปิดจากโฮสต์ ไม่ใช่จากไฟล์ในเครื่อง'
+          : 'เปิดคลิปนี้ไม่ได้ ลองเลือกคลิปอื่น');
+      }
+    }
+  });
+};
+const now = () => ready && player.getCurrentTime ? player.getCurrentTime() || 0 : 0;
+
+async function add(id, title = '') {
+  const s = { id, title };
+  queue.push(s); drawLists();
+  if (!song) next();
+  if (!title) try {
+    const j = await getJSON('https://noembed.com/embed?url=' + encodeURIComponent('https://www.youtube.com/watch?v=' + id));
+    if (j.title) { s.title = j.title; s.by = j.author_name; if (song === s) $('title').textContent = s.title; drawLists() }
+  } catch {}
+}
+function next() {
+  if (tap) stopTap();
+  if (song) { hist = [{ id: song.id, title: song.title }, ...hist.filter(h => h.id !== song.id)].slice(0, 30); store.set('hist', hist) }
+  song = queue.shift() || null; lyr = null; job++;
+  drawLists();
+  $('title').textContent = song ? song.title || 'กำลังโหลดชื่อเพลง' : 'ยังไม่ได้เลือกเพลง';
+  if (!song) { if (ready) player.stopVideo(); return show() }
+  song.asked = false;
+  const saved = store.get('lyr_' + song.id);
+  if (saved) { lyr = saved; song.asked = true; parse() }
+  show();
+  if (ready) player.loadVideoById(song.id);
+}
+function drawLists() {
+  store.set('queue', queue);
+  $('qEmpty').hidden = queue.length > 0; $('hEmpty').hidden = hist.length > 0;
+  $('queue').replaceChildren(...queue.map((s, i) => {
+    const li = el('li');
+    li.append(thumb(s.id), Object.assign(el('span', s.title || s.id), { className: 't' }));
+    if (i) li.append(el('button', 'ร้องก่อน', () => { queue.unshift(...queue.splice(i, 1)); drawLists() }));
+    li.append(el('button', 'ลบ', () => { queue.splice(i, 1); drawLists() }));
+    return li;
+  }));
+  $('hist').replaceChildren(...hist.map(s => {
+    const li = el('li');
+    li.append(thumb(s.id), Object.assign(el('span', s.title || s.id), { className: 't' }), el('button', 'เพิ่มเข้าคิว', () => add(s.id, s.title)));
+    return li;
+  }));
+}
+$('find').onsubmit = async e => {
+  e.preventDefault();
+  const s = $('q').value.trim(); if (!s) return;
+  const id = videoId(s);
+  if (id) { $('q').value = ''; add(id); return say('เพิ่มเพลงแล้ว') }
+  if (/^https?:/.test(s)) return say('ลิงก์นี้ไม่ใช่คลิป YouTube');
+  if (!YOUTUBE_API_KEY) { $('ytLink').href = 'https://www.youtube.com/results?search_query=' + encodeURIComponent(s); return $('dNoKey').showModal() }
+  try {
+    const j = await getJSON(`https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoEmbeddable=true&maxResults=12&q=${encodeURIComponent(s)}&key=${YOUTUBE_API_KEY}`);
+    $('found').replaceChildren(...j.items.map(v => {
+      const li = el('li'), t = unesc(v.snippet.title);
+      li.append(thumb(v.id.videoId), Object.assign(el('span', t + ' · ' + unesc(v.snippet.channelTitle)), { className: 't' }),
+        el('button', 'เพิ่ม', () => { add(v.id.videoId, t); $('dFind').close(); $('q').value = '' }));
+      return li;
+    }));
+    if (!j.items.length) $('found').append(el('li', 'ไม่พบเพลงนี้'));
+    $('dFind').showModal();
+  } catch { say('ค้นหาไม่ได้ อาจใช้โควต้าค้นหาของวันนี้หมดแล้ว ยังวางลิงก์ YouTube ได้ตามปกติ') }
+};
+
+/* ---------- เนื้อเพลงจาก LRCLIB ---------- */
+const clean = t => t.replace(/[\[\(【「][^\]\)】」]*(official|m\/?v|music|video|lyric|audio|live|karaoke|เนื้อเพลง|คาราโอเกะ|hd|4k)[^\]\)】」]*[\]\)】」]/gi, ' ')
+  .replace(/official|music video|lyrics?( video)?|\bm\/?v\b|karaoke|เนื้อเพลง|คาราโอเกะ|feat\.?|ft\.?|["“”'’]/gi, ' ').replace(/\s+/g, ' ').trim();
+const norm = s => (s || '').toLowerCase().replace(/[^\p{L}\p{M}\p{N}]/gu, '');
+const lrcSearch = q => getJSON('https://lrclib.net/api/search?q=' + encodeURIComponent(q));
+
+function rank(list, title, dur) {
+  const T = norm(title);
+  return list.filter(x => x.syncedLyrics || x.plainLyrics).map(x => {
+    const name = norm(x.trackName), artist = norm(x.artistName);
+    const hit = name.length > 1 && T.includes(name), byHit = artist.length > 1 && T.includes(artist);
+    const diff = dur ? Math.abs(x.duration - dur) : 30;
+    return { x, sure: hit && (byHit || diff < 8), score: hit * 50 + byHit * 40 + (x.syncedLyrics ? 30 : 0) - Math.min(diff, 60) };
+  }).sort((a, b) => b.score - a.score);
+}
+async function findLyrics() {
+  const s = song, my = ++job; s.asked = true;
+  if (!s.title) return show();
+  show('กำลังหาเนื้อเพลง');
+  const c = clean(s.title), parts = c.split(/\s*[|\-–—:]\s*/).filter(p => p.length > 1);
+  const qs = [...new Set([parts.slice(0, 2).join(' '), ...parts.slice(0, 2)])].filter(Boolean);
+  let all = [], failed = 0;
+  for (const q of qs) {
+    try { all.push(...await lrcSearch(q)) } catch { failed++ }
+    if (my !== job) return;
+    const best = rank(all, s.title + ' ' + (s.by || ''), player.getDuration())[0];
+    if (best?.sure) return use(best.x);
+  }
+  show(failed === qs.length ? 'ติดต่อคลังเนื้อเพลงไม่ได้' : '');
+}
+function use(x) {
+  lyr = { text: x.syncedLyrics || x.plainLyrics, off: 0, from: `${x.trackName} · ${x.artistName}` };
+  job++; save(); parse(); show();
+}
+const save = () => store.set('lyr_' + song.id, { text: lyr.text, off: lyr.off, from: lyr.from });
+
+function parse() {
+  const L = [], global = +(lyr.text.match(/^\[offset:\s*([+-]?\d+)/mi)?.[1] || 0) / 1000;
+  for (const raw of lyr.text.split(/\r?\n/)) {
+    const ts = [...raw.matchAll(/\[(\d+):(\d+(?:[.:]\d+)?)\]/g)];
+    const w = raw.replace(/\[[^\]]*\]|<\d+:[\d.]+>/g, '').trim();
+    for (const m of ts) L.push({ t: +m[1] * 60 + parseFloat(m[2].replace(':', '.')) - global, w });
+  }
+  L.sort((a, b) => a.t - b.t);
+  L.forEach((l, i) => {
+    const gap = (L[i + 1]?.t ?? l.t + 6) - l.t;
+    // เว้นช่วงดนตรียาว: ไม่ให้สีวิ่งช้าเกินจริง
+    l.end = l.t + Math.max(.2, Math.min(gap, Math.max(3, [...l.w].length * .3)));
+  });
+  lyr.lines = L.length ? L : null; lyr.sung = L.filter(l => l.w);
+}
+
+/* ---------- แสดงผล ---------- */
+function show(note) {
+  shown = null;
+  const timed = !!lyr?.lines;
+  $('empty').hidden = !!song;
+  $('sing').hidden = !song || !(timed || tap);
+  $('plain').hidden = !song || !lyr || timed || !!tap;
+  $('none').hidden = !song || !!lyr || !!tap;
+  $('tap').hidden = !tap;
+  $('noneText').textContent = note || (song?.asked ? 'ยังไม่พบเนื้อเพลงนี้' : 'กดเล่นเพื่อเริ่มเพลง');
+  $('noneBtns').hidden = note === 'กำลังหาเนื้อเพลง';
+  if (lyr && !timed) $('plain').textContent = lyr.text;
+  $('src').textContent = !lyr ? '' : 'เนื้อ: ' + lyr.from + (timed ? '' : ' (ไม่มีเวลากำกับ กดแก้เนื้อเพื่อจับจังหวะ)');
+  $('off').textContent = (lyr?.off > 0 ? '+' : '') + (lyr?.off || 0).toFixed(1) + ' วิ';
+  for (const i of ['slow', 'fast']) $(i).disabled = !timed;
+  for (const i of ['pick', 'edit', 'play', 'restart', 'skip']) $(i).disabled = !song;
+}
+const bar = $('cur').firstElementChild;
+function paint(key, a, b, c) { if (shown === key) return; shown = key; bar.textContent = a; $('n1').textContent = b || ''; $('n2').textContent = c || '' }
+function dots(n) { const d = $('dots'); if (d.childElementCount !== n) d.replaceChildren(...Array.from({ length: n }, () => el('i'))) }
+function fill(p) { bar.style.backgroundSize = `${p * 100}% 100%, 100% 100%` }
+function frame() {
+  requestAnimationFrame(frame);
+  if (tap) { const i = tap.times.length; paint('t' + i, tap.lines[i - 1] || 'เตรียมตัว', tap.lines[i] || 'ครบทุกท่อนแล้ว', tap.lines[i + 1]); fill(i ? 1 : 0); return dots(0) }
+  if (!lyr?.lines) return;
+  const t = now() + lyr.off, S = lyr.sung;
+  let i = -1; while (i + 1 < S.length && S[i + 1].t <= t) i++;
+  const cur = S[i], nx = S[i + 1], wait = nx ? nx.t - t : 0;
+  // ร้องจบท่อนแล้วและอีกนานกว่าจะถึงท่อนถัดไป: ขึ้นท่อนถัดไปรอไว้
+  if (nx && (!cur || (t > cur.end + .8 && nx.t - cur.end > 4))) {
+    paint('w' + i, nx.w, S[i + 2]?.w, S[i + 3]?.w); fill(0); dots(wait <= 3 ? Math.ceil(wait) : 0);
+  } else if (cur) { paint('l' + i, cur.w, nx?.w, S[i + 2]?.w); fill(Math.min(1, (t - cur.t) / (cur.end - cur.t))); dots(0) }
+}
+
+/* ---------- เลือก / แก้เนื้อ ---------- */
+async function searchCands() {
+  const q = $('lq').value.trim(), box = $('cands'); if (!q) return;
+  box.replaceChildren(el('li', 'กำลังค้นหา'));
+  try {
+    const r = rank(await lrcSearch(q), (song.title || '') + q, ready ? player.getDuration() : 0).slice(0, 15);
+    box.replaceChildren(...r.map(({ x }) => {
+      const li = el('li'), m = Math.floor(x.duration / 60), s = String(Math.round(x.duration % 60)).padStart(2, '0');
+      li.append(Object.assign(el('span', `${x.trackName} · ${x.artistName} (${m}:${s}) ${x.syncedLyrics ? 'วิ่งตามเพลงได้' : 'มีแต่เนื้อ'}`), { className: 't' }),
+        el('button', 'ใช้เนื้อนี้', () => { use(x); $('dPick').close() }));
+      return li;
+    }));
+    if (!r.length) box.append(el('li', 'ไม่พบเนื้อเพลงนี้ ลองพิมพ์แค่ชื่อเพลง หรือวางเนื้อเอง'));
+  } catch { box.replaceChildren(el('li', 'ติดต่อคลังเนื้อเพลงไม่ได้ ลองใหม่อีกครั้ง')) }
+}
+$('pick').onclick = $('nPick').onclick = () => { $('lq').value = clean(song.title || '').split(/\s*[|]\s*/)[0]; $('dPick').showModal(); searchCands() };
+$('lf').onsubmit = e => { e.preventDefault(); searchCands() };
+$('edit').onclick = $('nEdit').onclick = () => { $('ta').value = lyr?.text || ''; $('dEdit').showModal() };
+$('eSave').onclick = () => {
+  const text = $('ta').value.trim(); if (!text) return say('ยังไม่มีเนื้อเพลง');
+  lyr = { text, off: lyr?.off || 0, from: 'แก้เอง' }; job++; save(); parse(); show(); $('dEdit').close();
+};
+$('eTap').onclick = () => {
+  const lines = $('ta').value.split(/\r?\n/).map(l => l.replace(/\[[^\]]*\]/g, '').trim()).filter(Boolean);
+  if (!lines.length) return say('ยังไม่มีเนื้อเพลง');
+  job++; tap = { lines, times: [] }; $('dEdit').close(); show();
+  if (ready) { player.seekTo(0, true); player.playVideo() }
+  $('tapBtn').focus();
+};
+const hit = () => { if (tap && tap.times.length < tap.lines.length) tap.times.push(now()); if (tap && tap.times.length === tap.lines.length) say('ครบทุกท่อนแล้ว กดบันทึกได้เลย') };
+const stopTap = () => { tap = null; show() };
+$('tapBtn').onclick = hit;
+$('tapUndo').onclick = () => { if (tap.times.length) { tap.times.pop(); if (ready) player.seekTo(Math.max(0, (tap.times.at(-1) || 0) - 1), true) } };
+$('tapCancel').onclick = stopTap;
+$('tapEnd').onclick = () => {
+  if (tap.times.length < tap.lines.length) return say(`ยังเหลืออีก ${tap.lines.length - tap.times.length} ท่อน`);
+  const f = t => `[${String(Math.floor(t / 60)).padStart(2, '0')}:${(t % 60).toFixed(2).padStart(5, '0')}]`;
+  lyr = { text: tap.lines.map((l, i) => f(tap.times[i]) + l).join('\n'), off: 0.2, from: 'จับจังหวะเอง' };
+  tap = null; save(); parse(); show(); if (ready) { player.seekTo(0, true); player.playVideo() } say('บันทึกแล้ว ลองร้องดูได้เลย');
+};
+
+/* ---------- ปุ่มควบคุม ---------- */
+const toggle = () => { if (ready && song) player.getPlayerState() === 1 ? player.pauseVideo() : player.playVideo() };
+const shift = d => { lyr.off = Math.round((lyr.off + d) * 10) / 10; save(); $('off').textContent = (lyr.off > 0 ? '+' : '') + lyr.off.toFixed(1) + ' วิ' };
+$('play').onclick = toggle;
+$('restart').onclick = () => { if (ready) { player.seekTo(0, true); player.playVideo() } };
+$('skip').onclick = next;
+$('slow').onclick = () => shift(-.3); $('fast').onclick = () => shift(.3);
+$('full').onclick = () => document.fullscreenElement ? document.exitFullscreen() : $('stage').requestFullscreen?.().catch(() => say('เบราว์เซอร์นี้ไม่รองรับเต็มจอ'));
+if (!document.fullscreenEnabled) $('full').hidden = true;
+document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.closest('dialog').close());
+addEventListener('keydown', e => {
+  if (e.code !== 'Space' || document.querySelector('dialog[open]') || /INPUT|TEXTAREA/.test(e.target.tagName)) return;
+  if (tap ? /tap(Undo|End|Cancel)/.test(e.target.id) : e.target.tagName === 'BUTTON') return;
+  e.preventDefault(); if (!e.repeat) tap ? hit() : toggle();
+});
+// กัน Space ยิงปุ่มจับจังหวะซ้ำสองครั้ง
+$('tapBtn').addEventListener('keyup', e => { if (e.code === 'Space') e.preventDefault() });
+
+if (location.protocol === 'file:') $('warn').hidden = false;
+drawLists(); show(); if (queue.length) next(); frame();
+const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api';
+s.onerror = () => say('โหลด YouTube ไม่ได้ ตรวจอินเทอร์เน็ตแล้วรีเฟรชหน้า'); document.head.append(s);
+}
+</script>
+</body>
+</html>
