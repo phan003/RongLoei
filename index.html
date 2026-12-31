@@ -109,7 +109,7 @@ dialog>*+*{margin-top:12px}
       <button class="main" id="play">เล่น / หยุด</button><button id="restart">เริ่มใหม่</button><button id="skip">เพลงถัดไป</button><button id="full">เต็มจอ</button>
     </div>
     <div class="row">
-      <button id="slow" title="เนื้อขึ้นเร็วไป ให้ช้าลง">เนื้อช้าลง</button><span id="off" aria-live="polite">0.0 วิ</span><button id="fast" title="เนื้อขึ้นช้าไป ให้เร็วขึ้น">เนื้อเร็วขึ้น</button>
+      <button id="slow" title="เนื้อขึ้นเร็วไป ให้ช้าลง">เนื้อช้าลง</button><span id="off" aria-live="polite">0.0 วิ</span><button id="fast" title="เนื้อขึ้นช้าไป ให้เร็วขึ้น">เนื้อเร็วขึ้น</button><button id="here">ร้องท่อนแรกตรงนี้</button>
     </div>
     <div class="row"><button id="pick">เปลี่ยนเนื้อเพลง</button><button id="edit">แก้ / วางเนื้อเอง</button></div>
   </aside>
@@ -168,11 +168,6 @@ window.onYouTubeIframeAPIReady = () => {
       onReady() { ready = true; if (song) player.loadVideoById(song.id) },
       onStateChange(e) {
         if (e.data === 0 && !tap) next();
-        if (e.data === 1 && song) {
-          const d = player.getVideoData?.();
-          if (d?.title && d.video_id === song.id && !song.title) { song.title = d.title; song.by = d.author || ''; $('title').textContent = d.title }
-          if (!song.asked) findLyrics();
-        }
       },
       onError(e) {
         say(e.data === 101 || e.data === 150 ? 'เจ้าของคลิปนี้ไม่อนุญาตให้เล่นนอก YouTube ลองเลือกคลิปอื่นของเพลงนี้'
@@ -243,35 +238,69 @@ $('find').onsubmit = async e => {
 };
 
 /* ---------- เนื้อเพลงจาก LRCLIB ---------- */
-const clean = t => t.replace(/[\[\(【「][^\]\)】」]*(official|m\/?v|music|video|lyric|audio|live|karaoke|เนื้อเพลง|คาราโอเกะ|hd|4k)[^\]\)】」]*[\]\)】」]/gi, ' ')
-  .replace(/official|music video|lyrics?( video)?|\bm\/?v\b|karaoke|เนื้อเพลง|คาราโอเกะ|feat\.?|ft\.?|["“”'’]/gi, ' ').replace(/\s+/g, ' ').trim();
+const JUNK = /official|music ?video|lyrics?( ?video)?|\bm\/?v\b|\baudio\b|\blive\b|karaoke|midi|\bcover\b|backing ?track|instrumental|\bost\.?(?![a-z])|\b(hd|4k|hq)\b|เนื้อเพลง|เนื้อร้อง|คาราโอเกะ|ตัดเสียงร้อง|เพลงประกอบ(ละคร|ภาพยนตร์|ซีรีส์)?|ต้นฉบับ|ดนตรีสด|["“”'’*#]/gi;
+const BR = /[\[\(【「『{][^\]\)】」』}]*[\]\)】」』}]/g;
+const tidy = s => s.replace(JUNK, ' ').replace(/\s+/g, ' ').replace(/^เพลง\s*/, '').trim();
 const norm = s => (s || '').toLowerCase().replace(/[^\p{L}\p{M}\p{N}]/gu, '');
-const lrcSearch = q => getJSON('https://lrclib.net/api/search?q=' + encodeURIComponent(q));
+const lrcSearch = async q => { const u = 'https://lrclib.net/api/search?q=' + encodeURIComponent(q); try { return await getJSON(u) } catch { await new Promise(r => setTimeout(r, 800)); return getJSON(u) } };
 
+// แยกชื่อคลิปเป็นส่วนๆ เช่น "ชื่อเพลง - ศิลปิน [Official MV]" → ["ชื่อเพลง", "ศิลปิน"]
+function segments(title) {
+  const inside = [...title.matchAll(BR)].map(m => tidy(m[0].slice(1, -1)));
+  const main = title.replace(BR, ' | ').split(/\s*[|｜:：\/•~]\s*|\s+[-–—]+\s*|\s*[-–—]+\s+|\s+(?:feat|ft)\.?\s+|\s+[x×]\s+/i).map(tidy);
+  return [...new Set([...main, ...inside])].filter(s => norm(s).length > 1);
+}
+function queries(title, by) {
+  const seg = segments(title), artist = tidy((by || '').replace(/ - Topic$/, '')), words = [];
+  // ชื่อคลิปที่ไม่มีตัวคั่น เช่น "คาราโอเกะ ชื่อเพลง ศิลปิน": ลองทีละคำ และตัดท้ายทีละคำ
+  for (const s of seg.slice(0, 2)) {
+    const w = s.split(' ');
+    for (let n = w.length - 1; n > 0 && words.length < 6; n--) words.push(w.slice(0, n).join(' '));
+    if (w.length > 1) words.push(...w.slice(1).sort((a, b) => b.length - a.length).slice(0, 2));
+  }
+  return [...new Set([seg.slice(0, 2).join(' '), ...seg.slice(0, 3), seg[0] && artist ? seg[0] + ' ' + artist : '', ...words])]
+    .filter(q => norm(q).length > 2).slice(0, 12);
+}
 function rank(list, title, dur) {
-  const T = norm(title);
-  return list.filter(x => x.syncedLyrics || x.plainLyrics).map(x => {
-    const name = norm(x.trackName), artist = norm(x.artistName);
-    const hit = name.length > 1 && T.includes(name), byHit = artist.length > 1 && T.includes(artist);
-    const diff = dur ? Math.abs(x.duration - dur) : 30;
-    return { x, sure: hit && (byHit || diff < 8), score: hit * 50 + byHit * 40 + (x.syncedLyrics ? 30 : 0) - Math.min(diff, 60) };
+  const T = norm(title), seg = segments(title).map(norm), seen = new Set();
+  return list.filter(x => (x.syncedLyrics || x.plainLyrics) && !seen.has(x.id) && seen.add(x.id)).map(x => {
+    const name = norm((x.trackName || '').replace(BR, ' ')) || norm(x.trackName), artist = norm(x.artistName);
+    const hit = name.length > 1 && T.includes(name), exact = seg.includes(name), byHit = artist.length > 1 && T.includes(artist);
+    const diff = dur ? Math.abs(x.duration - dur) : 20;
+    return { x, sure: hit && (exact || byHit || diff < 8 || name.length > 7), close: diff < 8,
+      score: hit * 50 + exact * 40 + byHit * 40 + hit * Math.min(name.length, 20) * 2 + (x.syncedLyrics ? 30 : 0) - Math.min(diff, 60) };
   }).sort((a, b) => b.score - a.score);
+}
+// ค้นทีละ 3 คำค้นจนกว่าจะเจอเพลงที่ตรง
+async function gather(s, alive) {
+  const qs = queries(s.title, s.by), T = s.title + ' | ' + (s.by || ''), dur = ready ? player.getDuration?.() || 0 : 0;
+  let all = [], failed = 0, r = [];
+  for (let i = 0; i < qs.length; i += 3) {
+    for (const x of await Promise.allSettled(qs.slice(i, i + 3).map(lrcSearch))) x.status === 'fulfilled' ? all.push(...x.value) : failed++;
+    if (!alive()) return null;
+    r = rank(all, T, dur);
+    if (r[0]?.sure) break;
+  }
+  return { r, down: qs.length > 0 && failed === qs.length };
 }
 async function findLyrics() {
   const s = song, my = ++job; s.asked = true;
-  if (!s.title) return show();
   show('กำลังหาเนื้อเพลง');
-  const c = clean(s.title), parts = c.split(/\s*[|\-–—:]\s*/).filter(p => p.length > 1);
-  const qs = [...new Set([parts.slice(0, 2).join(' '), ...parts.slice(0, 2)])].filter(Boolean);
-  let all = [], failed = 0;
-  for (const q of qs) {
-    try { all.push(...await lrcSearch(q)) } catch { failed++ }
-    if (my !== job) return;
-    const best = rank(all, s.title + ' ' + (s.by || ''), player.getDuration())[0];
-    if (best?.sure) return use(best.x);
-  }
-  show(failed === qs.length ? 'ติดต่อคลังเนื้อเพลงไม่ได้' : '');
+  const g = await gather(s, () => my === job);
+  if (!g) return;
+  const best = g.r[0];
+  if (best?.sure) { use(best.x); if (!best.close) say('คลิปนี้ยาวไม่เท่าเพลงต้นฉบับ ถ้าเนื้อไม่ตรง กด "ร้องท่อนแรกตรงนี้" ตอนเริ่มร้อง'); return }
+  show(g.down ? 'ติดต่อคลังเนื้อเพลงไม่ได้ ลองกดค้นหาอีกครั้ง' : '');
 }
+// รอให้รู้ชื่อคลิปก่อนค่อยหาเนื้อ และรอความยาวเพลงไม่เกิน 4 วินาที
+setInterval(() => {
+  if (!song || song.asked || !ready) return;
+  const d = player.getVideoData?.();
+  if (!song.title && d?.title && d.video_id === song.id) { song.title = d.title; $('title').textContent = d.title }
+  if (!song.by && d?.author && d.video_id === song.id) song.by = d.author;
+  song.wait = (song.wait || 0) + 1;
+  if (song.title && (player.getPlayerState?.() === 1 && player.getDuration() > 0 || song.wait > 8)) findLyrics();
+}, 500);
 function use(x) {
   lyr = { text: x.syncedLyrics || x.plainLyrics, off: 0, from: `${x.trackName} · ${x.artistName}` };
   job++; save(); parse(); show();
@@ -308,7 +337,7 @@ function show(note) {
   if (lyr && !timed) $('plain').textContent = lyr.text;
   $('src').textContent = !lyr ? '' : 'เนื้อ: ' + lyr.from + (timed ? '' : ' (ไม่มีเวลากำกับ กดแก้เนื้อเพื่อจับจังหวะ)');
   $('off').textContent = (lyr?.off > 0 ? '+' : '') + (lyr?.off || 0).toFixed(1) + ' วิ';
-  for (const i of ['slow', 'fast']) $(i).disabled = !timed;
+  for (const i of ['slow', 'fast', 'here']) $(i).disabled = !timed;
   for (const i of ['pick', 'edit', 'play', 'restart', 'skip']) $(i).disabled = !song;
 }
 const bar = $('cur').firstElementChild;
@@ -329,21 +358,24 @@ function frame() {
 }
 
 /* ---------- เลือก / แก้เนื้อ ---------- */
-async function searchCands() {
-  const q = $('lq').value.trim(), box = $('cands'); if (!q) return;
+async function searchCands(auto) {
+  const q = $('lq').value.trim(), box = $('cands'), s = song; if (!q) return;
   box.replaceChildren(el('li', 'กำลังค้นหา'));
   try {
-    const r = rank(await lrcSearch(q), (song.title || '') + q, ready ? player.getDuration() : 0).slice(0, 15);
+    const g = auto ? await gather(s, () => song === s) : null;
+    if (auto && (!g || g.down)) throw 0;
+    const r = (g ? g.r : rank(await lrcSearch(q), (s.title || '') + ' | ' + q, ready ? player.getDuration() : 0)).slice(0, 15);
+    if (song !== s) return;
     box.replaceChildren(...r.map(({ x }) => {
-      const li = el('li'), m = Math.floor(x.duration / 60), s = String(Math.round(x.duration % 60)).padStart(2, '0');
-      li.append(Object.assign(el('span', `${x.trackName} · ${x.artistName} (${m}:${s}) ${x.syncedLyrics ? 'วิ่งตามเพลงได้' : 'มีแต่เนื้อ'}`), { className: 't' }),
+      const li = el('li'), m = Math.floor(x.duration / 60), sec = String(Math.floor(x.duration % 60)).padStart(2, '0');
+      li.append(Object.assign(el('span', `${x.trackName} · ${x.artistName} (${m}:${sec}) ${x.syncedLyrics ? 'วิ่งตามเพลงได้' : 'มีแต่เนื้อ'}`), { className: 't' }),
         el('button', 'ใช้เนื้อนี้', () => { use(x); $('dPick').close() }));
       return li;
     }));
     if (!r.length) box.append(el('li', 'ไม่พบเนื้อเพลงนี้ ลองพิมพ์แค่ชื่อเพลง หรือวางเนื้อเอง'));
   } catch { box.replaceChildren(el('li', 'ติดต่อคลังเนื้อเพลงไม่ได้ ลองใหม่อีกครั้ง')) }
 }
-$('pick').onclick = $('nPick').onclick = () => { $('lq').value = clean(song.title || '').split(/\s*[|]\s*/)[0]; $('dPick').showModal(); searchCands() };
+$('pick').onclick = $('nPick').onclick = () => { $('lq').value = segments(song.title || '')[0] || ''; $('cands').replaceChildren(); $('dPick').showModal(); searchCands(!!song.title) };
 $('lf').onsubmit = e => { e.preventDefault(); searchCands() };
 $('edit').onclick = $('nEdit').onclick = () => { $('ta').value = lyr?.text || ''; $('dEdit').showModal() };
 $('eSave').onclick = () => {
@@ -376,6 +408,7 @@ $('play').onclick = toggle;
 $('restart').onclick = () => { if (ready) { player.seekTo(0, true); player.playVideo() } };
 $('skip').onclick = next;
 $('slow').onclick = () => shift(-.3); $('fast').onclick = () => shift(.3);
+$('here').onclick = () => { if (lyr?.sung?.length) shift(lyr.sung[0].t - now() - lyr.off) };
 $('full').onclick = () => document.fullscreenElement ? document.exitFullscreen() : $('stage').requestFullscreen?.().catch(() => say('เบราว์เซอร์นี้ไม่รองรับเต็มจอ'));
 if (!document.fullscreenEnabled) $('full').hidden = true;
 document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.closest('dialog').close());
